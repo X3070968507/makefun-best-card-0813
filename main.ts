@@ -33,7 +33,7 @@ interface Card { name: string; suit: Suit; kind: Kind; cost: number; power: numb
 // its own harbor, so it starts braced) brings the first-player edge into a fair band and
 // stretches duels to a length where resonance sequencing actually decides them.
 const START_HULL = 32;
-const WARDEN_OPENING_SHIELD = 4;
+const WARDEN_OPENING_SHIELD = 6;
 const RESONANCE_BONUS = 2;
 const POOL: Array<[string, Suit, Kind, number, number, number]> = [
   ['Harpoon Psalm', 'tide', 'strike', 2, 5, 3],
@@ -64,7 +64,7 @@ function mulberry32(seed: number): () => number {
   };
 }
 
-interface Duelist { hull: number; shield: number; tide: number; deck: Card[]; hand: Card[] }
+interface Duelist { hull: number; shield: number; tide: number; deck: Card[]; hand: Card[]; fatigue: number }
 
 function buildDeck(rand: () => number): Card[] {
   const deck: Card[] = [];
@@ -92,7 +92,7 @@ function hurt(p: Duelist, amount: number): void {
 /** One full duel, both sides driven by the Warden heuristic. Returns winner + stats. */
 function simulateDuel(seed: number): { winner: 'you' | 'warden'; turns: number; bestChain: number } {
   const rand = mulberry32(seed);
-  const mk = (): Duelist => ({ hull: START_HULL, shield: 0, tide: 0, deck: buildDeck(rand), hand: [] });
+  const mk = (): Duelist => ({ hull: START_HULL, shield: 0, tide: 0, deck: buildDeck(rand), hand: [], fatigue: 0 });
   const you = mk(), warden = mk();
   warden.shield = WARDEN_OPENING_SHIELD;
   draw(you, 5); draw(warden, 5);
@@ -101,7 +101,11 @@ function simulateDuel(seed: number): { winner: 'you' | 'warden'; turns: number; 
   for (let turn = 1; turn <= 60; turn++) {
     for (const [me, foe] of [[you, warden], [warden, you]] as const) {
       me.tide = tideFor(turn);
-      if (me.deck.length === 0) hurt(me, 2); // fatigue: the deep collects
+      // Shield is a held breath, not a wall: half of it slips away as your turn begins,
+      // so guard-stacking cannot stall a duel forever. Fatigue escalates the same way:
+      // the deep collects 2, then 3, then 4... once a deck runs dry.
+      me.shield = Math.floor(me.shield / 2);
+      if (me.deck.length === 0) hurt(me, 2 + me.fatigue++);
       else draw(me, Math.max(0, 5 - me.hand.length) + (turn > 1 ? 1 : 0));
       if (me.hand.length > 7) me.hand.length = 7;
       let lastSuit: Suit | null = null, chain = 0;

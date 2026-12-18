@@ -130,7 +130,7 @@
     </div>
     <div class="stats">
       <div class="stat"><b id="wardenHull">32</b><span>Warden hull</span></div>
-      <div class="stat"><b id="wardenShield">4</b><span>Shield</span></div>
+      <div class="stat"><b id="wardenShield">6</b><span>Shield</span></div>
       <div class="stat"><b id="wardenDeck">25</b><span>Deck</span></div>
     </div>
   </div>
@@ -174,8 +174,9 @@
     then draw back up. Click a card — or press <b>1–7</b> — to play it; <b>Enter</b> ends your turn.<br>
     <b>Resonance:</b> play a card whose suit matches the last suit you played this turn and it strikes,
     guards or mends for <b>+2</b> — chain a whole hand of one suit and the sea itself joins in.<br>
-    <b>Shield</b> soaks damage before your hull does. When a deck runs dry, the deep starts collecting:
-    2 hull a turn, no appeals.
+    <b>Shield</b> soaks damage before your hull does, but half of it slips away each turn —
+    a held breath, not a wall. When a deck runs dry, the deep starts collecting:
+    2 hull, then 3, then 4… no appeals.
   </div>
   <button id="startBtn">Take up the ledger ⚓</button>
 </div>
@@ -240,9 +241,9 @@ let S;
 function newGame() {
   S = {
     turn: 1, over: false, busy: false,
-    you:    { hull: START_HULL, shield: 0, tide: 0, deck: buildDeck(), hand: [] },
-    // harbor shield 4: the Warden starts braced in its own harbor (balance, see main.ts)
-    warden: { hull: START_HULL, shield: 4, tide: 0, deck: buildDeck(), hand: [] },
+    you:    { hull: START_HULL, shield: 0, tide: 0, deck: buildDeck(), hand: [], fatigue: 0 },
+    // harbor shield 6: the Warden starts braced in its own harbor (balance, see main.ts)
+    warden: { hull: START_HULL, shield: 6, tide: 0, deck: buildDeck(), hand: [], fatigue: 0 },
     lastSuit: null, chain: 0, played: [], log: '',
     stats: { dealt: 0, taken: 0, cards: 0, bestChain: 0 },
   };
@@ -254,8 +255,9 @@ function tideFor(turn) { return Math.min(2 + turn, 6); }
 function startTurn(who) {
   const p = S[who];
   p.tide = tideFor(S.turn);
+  p.shield = Math.floor(p.shield / 2); // a held breath, not a wall: half slips away
   S.lastSuit = null; S.chain = 0; S.played = [];
-  if (p.deck.length === 0) { hurt(who, 2, 'the deep collects'); }
+  if (p.deck.length === 0) { hurt(who, 2 + p.fatigue++, 'the deep collects'); }
   else draw(p, Math.max(0, 5 - p.hand.length) + (S.turn > 1 ? 1 : 0));
   if (p.hand.length > 7) p.hand.length = 7;
 }
