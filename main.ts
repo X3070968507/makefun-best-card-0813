@@ -110,10 +110,22 @@ function simulateDuel(seed: number): { winner: 'you' | 'warden'; turns: number; 
         if (!playable.length || me.hull <= 0 || foe.hull <= 0) break;
         const score = (c: Card): number => {
           const p = c.power + (lastSuit === c.suit ? RESONANCE_BONUS : 0);
-          if (c.kind === 'strike') return p * 2 + (p >= foe.hull + foe.shield ? 100 : 0);
-          if (c.kind === 'guard') return me.hull <= 10 ? p * 1.6 : p * 0.7;
-          if (c.kind === 'mend') return me.hull <= 14 ? p * 1.5 : p * 0.3;
-          return 4 + (lastSuit === c.suit ? RESONANCE_BONUS : 0);
+          if (c.kind === 'strike') {
+            if (p >= foe.hull + foe.shield) return 100 + p; // lethal: always take it
+            // otherwise prefer tide-efficient damage, but keep a resonance chain alive
+            return p * 2 - c.cost * 0.4 + (lastSuit === c.suit ? 1.5 : 0);
+          }
+          if (c.kind === 'guard') {
+            if (me.shield >= 10) return 0.5; // already braced: don't waste the card
+            return me.hull <= 12 ? p * 1.6 : p * 0.7;
+          }
+          if (c.kind === 'mend') {
+            if (me.hull >= START_HULL - 3) return 0.2; // near-full: hold the salve
+            return me.hull <= 14 ? p * 1.5 : p * 0.5;
+          }
+          // surge: fish first when a same-suit follow-up is waiting to resonate
+          const followUp = me.hand.some((h) => h !== c && h.suit === c.suit && h.kind === 'strike');
+          return 4 + (lastSuit === c.suit ? RESONANCE_BONUS : 0) + (followUp ? 2 : 0);
         };
         playable.sort((a, b) => score(b) - score(a));
         const card = playable[0]!;
